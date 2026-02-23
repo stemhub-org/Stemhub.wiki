@@ -1,5 +1,3 @@
-# Technical Architecture
-
 ## Technology Stack
 
 ### Overview
