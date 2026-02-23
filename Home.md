@@ -6,7 +6,7 @@ Welcome to the StemHub documentation wiki. This comprehensive guide covers all a
 
 ## Table of Contents
 
-### [Compliance, Legal & Security Audit](https://github.com/aernw1/StemHub/wiki/Compliance,-Legal-&-Security-Audit)
+### [Compliance, Legal & Security Audit](https://github.com/stemhub-org/Stemhub/wiki/Compliance,-Legal-&-Security-Audit)
 
 Review the data compliance framework, security benchmarks, and accessibility targets established for the StemHub MVP.
 
@@ -19,7 +19,7 @@ Review the data compliance framework, security benchmarks, and accessibility tar
 
 ---
 
-### [Team Skills & Resource Audit](https://github.com/aernw1/StemHub/wiki/Team-Skills-Matrix)
+### [Team Skills & Resource Audit](https://github.com/stemhub-org/Stemhub/wiki/Team-Skills-Matrix)
 
 Evaluate the team's capabilities against StemHub's technical requirements and outline the strategy for acquiring missing skills.
 
@@ -31,7 +31,7 @@ Evaluate the team's capabilities against StemHub's technical requirements and ou
 
 ---
 
-### [Competitive Benchmark](https://github.com/aernw1/StemHub/wiki/Competitive-Benchmark)
+### [Competitive Benchmark](https://github.com/stemhub-org/Stemhub/wiki/Comparative-Benchmark)
 
 Analyze existing market alternatives and discover how StemHub's features compare against competitors like Splice, GitHub, and cloud storage providers.
 
@@ -44,7 +44,7 @@ Analyze existing market alternatives and discover how StemHub's features compare
 
 ---
 
-### [Problem & Market Analysis](https://github.com/aernw1/StemHub/wiki/Problem-Market-Analysis)
+### [Problem & Market Analysis](https://github.com/stemhub-org/Stemhub/wiki/Problem-Market-Analysis)
 Understand the challenges music producers face and the market opportunity StemHub addresses.
 
 **Topics covered:**
@@ -56,7 +56,7 @@ Understand the challenges music producers face and the market opportunity StemHu
 
 ---
 
-### [Features & Capabilities](https://github.com/aernw1/StemHub/wiki/Features-Capabilities)
+### [Features & Capabilities](https://github.com/stemhub-org/Stemhub/wiki/Features-Capabilities)
 Comprehensive overview of StemHub's feature set and how they solve producer pain points.
 
 **Topics covered:**
@@ -70,7 +70,7 @@ Comprehensive overview of StemHub's feature set and how they solve producer pain
 
 ---
 
-### [Technical Architecture](https://github.com/aernw1/StemHub/wiki/Technical-Architecture)
+### [Technical Architecture](https://github.com/stemhub-org/Stemhub/wiki/Technical-Architecture)
 Deep dive into the technical design, technology stack, and implementation strategy.
 
 **Topics covered:**
@@ -83,7 +83,7 @@ Deep dive into the technical design, technology stack, and implementation strate
 
 ---
 
-### [Competitive Analysis](https://github.com/aernw1/StemHub/wiki/Competitive-Analysis)
+### [Competitive Analysis](https://github.com/stemhub-org/Stemhub/wiki/Competitive-Analysis)
 How StemHub compares to existing solutions and why it will succeed.
 
 **Topics covered:**
@@ -95,7 +95,7 @@ How StemHub compares to existing solutions and why it will succeed.
 
 ---
 
-### [Product Backlog](https://github.com/aernw1/StemHub/wiki/Home/Product-Backlog)
+### [Product Backlog](https://github.com/stemhub-org/Stemhub/wiki/Home/Product-Backlog)
 Prioritized list of functional requirements translating user needs into technical features.
 
 **Topics covered:**
@@ -106,7 +106,7 @@ Prioritized list of functional requirements translating user needs into technica
 
 ---
 
-### [Risk Management](https://github.com/aernw1/StemHub/wiki/Home/Risk-Management)
+### [Risk Management](https://github.com/stemhub-org/Stemhub/wiki/Home/Risk-Management)
 Comprehensive risk analysis covering technical, operational, and security dimensions.
 
 **Topics covered:**
@@ -118,7 +118,7 @@ Comprehensive risk analysis covering technical, operational, and security dimens
 
 ---
 
-### [Deployment & Resilience](https://github.com/aernw1/StemHub/wiki/Deployment-and-resilience)
+### [Deployment & Resilience](https://github.com/stemhub-org/Stemhub/wiki/Deployment-and-resilience)
 Production deployment strategy, resilience measures, and operational planning.
 
 **Topics covered:**
@@ -128,6 +128,42 @@ Production deployment strategy, resilience measures, and operational planning.
 - Backup and recovery procedures
 - Degraded mode operation
 - Incident response procedures
+
+---
+
+### [Cost & Revenue](https://github.com/stemhub-org/Stemhub/wiki/Cost-and-Revenue)
+Financial model covering infrastructure costs, scalability economics, and monetization assumptions.
+
+**Topics covered:**
+- MVP cost baseline
+- Cost projections (1,000 and 10,000 users)
+- Cost-per-user evolution
+- Freemium pricing tiers
+- Revenue projections and break-even estimate
+
+---
+
+### [Environmental Impact](https://github.com/stemhub-org/Stemhub/wiki/Environmental-Impact)
+Eco-conception strategy describing how StemHub reduces infrastructure and transfer-related carbon impact.
+
+**Topics covered:**
+- Low-carbon hosting choices
+- Signed URL "low-hops" transfer architecture
+- Compute optimization strategy
+- Measurement tools (EcoIndex, AWS carbon footprint)
+- Optimization targets by category
+
+---
+
+### [UI/UX & Visual Identity](https://github.com/stemhub-org/Stemhub/wiki/UI-UX-and-visual-identity)
+Overview of StemHub's design system, visual identity, and core product mockups.
+
+**Topics covered:**
+- Logo variants and brand rationale
+- Color palette and usage guidelines
+- Core UI mockups and user flows
+- Audio diff and pull-request interaction design
+- Design principles for producer-first usability
 
 ---
 
