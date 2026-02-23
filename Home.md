@@ -169,7 +169,7 @@ Overview of StemHub's design system, visual identity, and core product mockups.
 
 ## Quick Links
 
-- [Main Repository README](../README.md)
+- [Main Repository README](https://github.com/stemhub-org/Stemhub/blob/main/README.md)
 - [Project Documentation (Notion)](https://www.notion.so/tude-compl-te-Ressources-Dev-2f517c19845381d09717cb09c9bd698f)
 - [Design Resources (Figma)](https://www.figma.com/board/fq9wtwZCWY9xfX0eHkmMd8/stemhub)
 
