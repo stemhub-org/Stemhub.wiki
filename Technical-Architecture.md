@@ -15,116 +15,148 @@
 ---
 
 ## System Architecture
+```mermaid
+flowchart TB
+  subgraph Client[Client Layer]
+    DAW[DAW + StemHub Plugin
+    C++ / JUCE]
+    WEB[StemHub Web App
+    Next.js / TypeScript]
+  end
 
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                         CLIENT LAYER                             │
-├─────────────────────────────────────────────────────────────────┤
-│                                                                  │
-│  ┌──────────────────┐              ┌──────────────────┐         │
-│  │  JUCE Plugin     │              │  Next.js Web App │         │
-│  │  (DAW)           │              │  (Browser)       │         │
-│  │                  │              │                  │         │
-│  │  • Commit UI     │              │  • Dashboard     │         │
-│  │  • Sync Engine   │              │  • Audio Player  │         │
-│  │  • Local Cache   │              │  • Collaboration │         │
-│  └──────────────────┘              └──────────────────┘         │
-│           │                                  │                  │
-└───────────┼──────────────────────────────────┼──────────────────┘
-            │                                  │
-            │         ┌────────────────────────┘
-            │         │
-            ▼         ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                      APPLICATION LAYER                           │
-├─────────────────────────────────────────────────────────────────┤
-│                                                                  │
-│  ┌──────────────────────────────────────────────────────────┐   │
-│  │              FastAPI Backend (Python)                     │   │
-│  │                                                            │   │
-│  │  ┌────────────┐  ┌────────────┐  ┌──────────────────┐   │   │
-│  │  │   Auth     │  │  Projects  │  │   Collaboration  │   │   │
-│  │  │  Service   │  │  Service   │  │     Service      │   │   │
-│  │  └────────────┘  └────────────┘  └──────────────────┘   │   │
-│  │                                                            │   │
-│  │  ┌────────────┐  ┌────────────┐  ┌──────────────────┐   │   │
-│  │  │   Diff     │  │   Export   │  │    Storage       │   │   │
-│  │  │  Engine    │  │  Service   │  │    Manager       │   │   │
-│  │  └────────────┘  └────────────┘  └──────────────────┘   │   │
-│  └──────────────────────────────────────────────────────────┘   │
-│                                                                  │
-└─────────────────────────────────────────────────────────────────┘
-            │                                  │
-            ▼                                  ▼
-┌──────────────────────┐          ┌────────────────────────┐
-│   PostgreSQL         │          │  Cloudflare R2         │
-│   (Prisma ORM)       │          │  (Object Storage)      │
-│                      │          │                        │
-│  • Projects          │          │  • Audio Files         │
-│  • Commits           │          │  • DAW Projects        │
-│  • Users             │          │  • Exports             │
-│  • Collaborations    │          │  • Snapshots           │
-└──────────────────────┘          └────────────────────────┘
-```
+  subgraph Ext[External Services]
+    AUTH[Auth Provider
+    OAuth2 / Auth0]
+    CDN[Plugin Update CDN Server]
+  end
 
+  subgraph App[Application Layer]
+    LB[Load Balancer]
+    API[FastAPI Backend
+    Python]
+    AS[Auth Service]
+    PS[Projects Service]
+    CS[Collaboration Service]
+    DS[Diff Engine]
+    ES[Export Service]
+    SM[Storage Manager
+    Signed URLs]
+    REDIS[Redis
+    Cache / Queue / Session]
+  end
+
+  subgraph Data[Data Layer]
+    DB[(PostgreSQL
+    Prisma ORM)]
+    R2[(Cloudflare R2
+    S3 Object Storage)]
+  end
+
+  subgraph DevOps[Delivery and Runtime]
+    GHA[GitHub Actions CI CD]
+    STG[Development]
+    PROD[Production]
+  end
+
+  DAW <-->|Plugin updates| CDN
+  WEB -->|OAuth2 login| AUTH
+  DAW -->|OAuth2 JWT flow| AUTH
+
+  WEB -->|HTTPS WebSocket| LB
+  DAW -->|HTTPS API commit pull push| LB
+  LB --> API
+
+  API --> AS
+  API --> PS
+  API --> CS
+  API --> DS
+  API --> ES
+  API --> SM
+
+  AS --> DB
+  PS --> DB
+  CS --> DB
+  DS --> DB
+
+  SM -->|issue signed URLs| WEB
+  SM -->|issue signed URLs| DAW
+  WEB -->|direct upload download| R2
+  DAW -->|snapshot upload download| R2
+
+  DS -->|read snapshots for diff| R2
+  ES -->|write exports stems master| R2
+  CS <--> REDIS
+
+  GHA --> STG
+  STG --> PROD
+  PROD --> LB
+  PROD --> DB
+  PROD --> R2
+```
 ---
 
 ## Data Models
 
 ### Core Entities
+```mermaid
+erDiagram
+	direction LR
+	USER {
+		uuid id PK ""  
+		string email UK ""  
+		string username UK ""  
+		string password_hash  ""  
+		string avatar_url  ""  
+		datetime created_at  ""  
+	}
 
-```typescript
-// User
-{
-  id: string
-  email: string
-  username: string
-  profile: {
-    displayName: string
-    bio: string
-    skills: string[]
-    genres: string[]
-  }
-  projects: Project[]
-}
+	PROJECT {
+		uuid id PK ""  
+		uuid owner_id FK ""  
+		string name  ""  
+		string description  ""  
+		string category  "e.g. Techno, Jazz"  
+		boolean is_public  ""  
+		datetime created_at  ""  
+	}
 
-// Project
-{
-  id: string
-  name: string
-  ownerId: string
-  branches: Branch[]
-  collaborators: Collaborator[]
-  isPublic: boolean
-  license: string
-}
+	COLLABORATOR {
+		uuid project_id FK ""  
+		uuid user_id FK ""  
+		string role  "Admin, Editor, Viewer"  
+	}
 
-// Branch
-{
-  id: string
-  name: string
-  projectId: string
-  commits: Commit[]
-  headCommitId: string
-}
+	BRANCH {
+		uuid id PK ""  
+		uuid project_id FK ""  
+		string name  "e.g. main, feature-fast-tempo"  
+		datetime created_at  ""  
+	}
 
-// Commit
-{
-  id: string
-  message: string
-  branchId: string
-  authorId: string
-  timestamp: DateTime
-  parentCommitId: string
-  snapshotUrl: string // Cloudflare R2 URL
-  metadata: {
-    daw: string
-    tracks: number
-    duration: number
-  }
-}
+	VERSION {
+		uuid id PK ""  
+		uuid branch_id FK ""  
+		uuid parent_version_id FK "For Git-like history"  
+		string commit_message  ""  
+		string storage_path  ".als, .flp pointer"  
+		datetime created_at  ""  
+	}
+
+	TRACK {
+		uuid id PK ""  
+		uuid version_id FK ""  
+		string name  "e.g. Kick, Lead Synth"  
+		string file_type  ".json"  
+		string storage_path  ""  
+	}
+
+	USER||--o{PROJECT:"owns"
+	USER||--o{COLLABORATOR:"is assigned to"
+	PROJECT||--o{BRANCH:"has"
+	PROJECT||--o{COLLABORATOR:"has"
+	BRANCH||--o{VERSION:"contains"
+	VERSION||--o{TRACK:"consists of"
 ```
-
 ---
 
 ## Diff Detection Strategies
@@ -133,52 +165,10 @@ Different content types require specialized diffing approaches:
 
 | Content Type | Strategy | Implementation |
 |--------------|----------|----------------|
-| **DAW Project Files** | Structural diff | Parse XML/JSON, compare tracks, clips, routing, automation |
-| **Audio Files** | Binary delta + fingerprint | Waveform analysis, perceptual hashing |
+| **DAW Project Files** | Structural diff | Parse XML/JSON/Binary (depends on the DAW format), compare tracks, clips, routing, automation |
 | **MIDI Data** | Note-by-note comparison | Parse MIDI events, compare timing and velocity |
 | **Plugin States** | Parameter-level diff | Extract parameter values, compute changes |
 
-### Example: Ableton Live `.als` Diff
-
-```python
-# Simplified example
-def diff_ableton_project(commit_a, commit_b):
-    """
-    Compare two Ableton Live .als files
-    """
-    # Parse gzipped XML
-    project_a = parse_als(commit_a.snapshot)
-    project_b = parse_als(commit_b.snapshot)
-    
-    changes = {
-        'tracks_added': [],
-        'tracks_removed': [],
-        'tracks_modified': [],
-        'clips_changed': [],
-        'plugins_changed': [],
-        'automation_changed': []
-    }
-    
-    # Track-level comparison
-    tracks_a = {t.id: t for t in project_a.tracks}
-    tracks_b = {t.id: t for t in project_b.tracks}
-    
-    # Detect additions/removals
-    changes['tracks_added'] = [t for tid, t in tracks_b.items() 
-                                if tid not in tracks_a]
-    changes['tracks_removed'] = [t for tid, t in tracks_a.items() 
-                                  if tid not in tracks_b]
-    
-    # Detect modifications
-    for tid in tracks_a.keys() & tracks_b.keys():
-        if tracks_a[tid] != tracks_b[tid]:
-            changes['tracks_modified'].append({
-                'track_id': tid,
-                'changes': deep_diff(tracks_a[tid], tracks_b[tid])
-            })
-    
-    return changes
-```
 
 ---
 
