@@ -187,22 +187,22 @@ Different content types require specialized diffing approaches:
        │  2. Return latest commit hash + metadata│
        │<─────────────────────────────────────────│
        │                                          │
-       │  3. Request snapshot (if different)     │
+       │  3. Request snapshot (if different)      │
        │─────────────────────────────────────────>│
        │                                          │
-       │  4. Stream snapshot from R2             │
+       │  4. Stream snapshot from R2              │
        │<─────────────────────────────────────────│
        │                                          │
-       │  5. Apply changes locally               │
-       │  [User works offline]                   │
+       │  5. Apply changes locally                │
+       │  [User works offline]                    │
        │                                          │
-       │  6. Commit changes                      │
+       │  6. Commit changes                       │
        │─────────────────────────────────────────>│
        │                                          │
-       │  7. Upload snapshot to R2               │
+       │  7. Upload snapshot to R2                │
        │─────────────────────────────────────────>│
        │                                          │
-       │  8. Confirm commit created              │
+       │  8. Confirm commit created               │
        │<─────────────────────────────────────────│
 ```
 
