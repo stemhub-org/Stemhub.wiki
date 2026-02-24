@@ -181,10 +181,10 @@ Different content types require specialized diffing approaches:
 │ JUCE Plugin │                           │   Backend    │
 └─────────────┘                           └──────────────┘
        │                                          │
-       │  1. Check for updates                   │
+       │  1. Check for updates                    │
        │─────────────────────────────────────────>│
        │                                          │
-       │  2. Return latest commit hash + metadata│
+       │  2. Return latest commit hash + metadata │
        │<─────────────────────────────────────────│
        │                                          │
        │  3. Request snapshot (if different)      │
