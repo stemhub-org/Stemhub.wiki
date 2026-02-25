@@ -159,6 +159,20 @@ erDiagram
 ```
 ---
 
+| Domaine | Méthode | Route | Auth | Path params | Query params | Body (JSON) | Réponse principale | Codes HTTP (attendus) |
+|---|---|---|---|---|---|---|---|---|
+| Auth | `POST` | `/auth/register` | Non | - | - | `email`, `username`, `password` | Compte créé (id user + infos de base) | `201`, `400`, `409`, `422`, `500` |
+| Auth | `POST` | `/auth/login` | Non | - | - | `email`, `password` | `access_token`, `refresh_token`, `token_type` | `200`, `401`, `422`, `500` |
+| Projets | `GET` | `/projects` | Oui (JWT) | - | `page?`, `limit?`, `search?` (optionnel) | - | Liste paginée des projets utilisateur | `200`, `401`, `500` |
+| Projets | `POST` | `/projects` | Oui (JWT) | - | - | `name`, `description?`, `category?`, `is_public?` | Projet créé | `201`, `400`, `401`, `422`, `500` |
+| Projets | `GET` | `/projects/{id}` | Oui (JWT) | `id` | - | - | Détail projet (`id`, `name`, `owner`, `is_public`, `created_at`) | `200`, `401`, `403`, `404`, `500` |
+| Branches | `GET` | `/projects/{id}/branches` | Oui (JWT) | `id` | - | - | Liste des branches (`main`, `feature-*`, etc.) | `200`, `401`, `403`, `404`, `500` |
+| Versions | `GET` | `/branches/{id}/versions` | Oui (JWT) | `id` | `page?`, `limit?` (optionnel) | - | Historique des versions/commits de la branche | `200`, `401`, `403`, `404`, `500` |
+| Versions | `POST` | `/branches/{id}/versions` | Oui (JWT) | `id` | - | `file_id`, `commit_message`, `parent_version_id?`, `metadata?` | Version/commit créé et lié à la branche | `201`, `400`, `401`, `403`, `404`, `409`, `422`, `500` |
+| Fichiers | `POST` | `/files/upload-url` | Oui (JWT) | - | - | `project_id`, `filename`, `content_type` | URL signée upload + `file_id` | `200`, `400`, `401`, `403`, `404`, `422`, `500` |
+| Fichiers | `GET` | `/files/download-url` | Oui (JWT) | - | `file_path` | - | URL signée download/restauration | `200`, `400`, `401`, `403`, `404`, `500` |
+---
+
 ## Diff Detection Strategies
 
 Different content types require specialized diffing approaches:
