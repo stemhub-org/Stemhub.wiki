@@ -1,264 +1,177 @@
-## Technology Stack
+# Part 2: Data & API Modeling
 
-### Overview
-
-| Layer | Technology | Rationale |
-|-------|------------|-----------|
-| **DAW Plugin** | C++ / JUCE | Cross-platform audio plugin framework, industry standard |
-| **Backend** | Python / FastAPI | High performance, async capabilities, excellent for data processing |
-| **Frontend** | Next.js / TypeScript | Modern React framework with SSR, type safety |
-| **Database** | PostgreSQL / Prisma | Robust relational database with excellent JSON support |
-| **Object Storage** | Cloudflare R2 | S3-compatible, cost-effective, 100% renewable energy |
-| **Audio Player** | WebAudio API | Native browser audio processing |
-| **Auth** | JWT + OAuth 2.0 | Secure authentication with third-party provider support |
+This document defines the data structures and the communication contract (API) for StemHub.
 
 ---
 
-## System Architecture
-```mermaid
-flowchart TB
-  subgraph Client[Client Layer]
-    DAW[DAW + StemHub Plugin
-    C++ / JUCE]
-    WEB[StemHub Web App
-    Next.js / TypeScript]
-  end
+## 1. Database Schema (Entity-Relationship Diagram)
 
-  subgraph Ext[External Services]
-    AUTH[Auth Provider
-    OAuth2 / Auth0]
-    CDN[Plugin Update CDN Server]
-  end
+StemHub uses a relational model (PostgreSQL) to ensure data integrity and track version history precisely.
 
-  subgraph App[Application Layer]
-    LB[Load Balancer]
-    API[FastAPI Backend
-    Python]
-    AS[Auth Service]
-    PS[Projects Service]
-    CS[Collaboration Service]
-    DS[Diff Engine]
-    ES[Export Service]
-    SM[Storage Manager
-    Signed URLs]
-    REDIS[Redis
-    Cache / Queue / Session]
-  end
-
-  subgraph Data[Data Layer]
-    DB[(PostgreSQL
-    Prisma ORM)]
-    R2[(Cloudflare R2
-    S3 Object Storage)]
-  end
-
-  subgraph DevOps[Delivery and Runtime]
-    GHA[GitHub Actions CI CD]
-    STG[Development]
-    PROD[Production]
-  end
-
-  DAW <-->|Plugin updates| CDN
-  WEB -->|OAuth2 login| AUTH
-  DAW -->|OAuth2 JWT flow| AUTH
-
-  WEB -->|HTTPS WebSocket| LB
-  DAW -->|HTTPS API commit pull push| LB
-  LB --> API
-
-  API --> AS
-  API --> PS
-  API --> CS
-  API --> DS
-  API --> ES
-  API --> SM
-
-  AS --> DB
-  PS --> DB
-  CS --> DB
-  DS --> DB
-
-  SM -->|issue signed URLs| WEB
-  SM -->|issue signed URLs| DAW
-  WEB -->|direct upload download| R2
-  DAW -->|snapshot upload download| R2
-
-  DS -->|read snapshots for diff| R2
-  ES -->|write exports stems master| R2
-  CS <--> REDIS
-
-  GHA --> STG
-  STG --> PROD
-  PROD --> LB
-  PROD --> DB
-  PROD --> R2
-```
----
-
-## Data Models
-
-### Core Entities
 ```mermaid
 erDiagram
-	direction LR
-	USER {
-		uuid id PK ""  
-		string email UK ""  
-		string username UK ""  
-		string password_hash  ""  
-		string avatar_url  ""  
-		datetime created_at  ""  
-	}
+    USER ||--o{ PROJECT : owns
+    USER ||--o{ COLLABORATOR : "is assigned to"
+    PROJECT ||--o{ BRANCH : has
+    PROJECT ||--o{ COLLABORATOR : has
+    BRANCH ||--o{ VERSION : contains
+    VERSION ||--o{ TRACK : "consists of"
+    
+    USER {
+        uuid id PK
+        string email UK
+        string username UK
+        string password_hash
+        string avatar_url
+        datetime created_at
+    }
 
-	PROJECT {
-		uuid id PK ""  
-		uuid owner_id FK ""  
-		string name  ""  
-		string description  ""  
-		string category  "e.g. Techno, Jazz"  
-		boolean is_public  ""  
-		datetime created_at  ""  
-	}
+    PROJECT {
+        uuid id PK
+        uuid owner_id FK
+        string name
+        string description
+        string category "e.g. Techno, Jazz"
+        boolean is_public
+        datetime created_at
+    }
 
-	COLLABORATOR {
-		uuid project_id FK ""  
-		uuid user_id FK ""  
-		string role  "Admin, Editor, Viewer"  
-	}
+    COLLABORATOR {
+        uuid project_id FK
+        uuid user_id FK
+        string role "Admin, Editor, Viewer"
+    }
 
-	BRANCH {
-		uuid id PK ""  
-		uuid project_id FK ""  
-		string name  "e.g. main, feature-fast-tempo"  
-		datetime created_at  ""  
-	}
+    BRANCH {
+        uuid id PK
+        uuid project_id FK
+        string name "e.g. main, feature-fast-tempo"
+        datetime created_at
+    }
 
-	VERSION {
-		uuid id PK ""  
-		uuid branch_id FK ""  
-		uuid parent_version_id FK "For Git-like history"  
-		string commit_message  ""  
-		string storage_path  ".als, .flp pointer"  
-		datetime created_at  ""  
-	}
+    VERSION {
+        uuid id PK
+        uuid branch_id FK
+        uuid parent_version_id FK "For Git-like history"
+        string commit_message
+        string artifact_path ".als, .flp pointer"
+        bigint artifact_size_bytes "Snapshot size in bytes"
+        string artifact_checksum "SHA-256 checksum"
+        string source_daw "e.g. FL Studio, Ableton Live"
+        string source_project_filename "Original uploaded project filename"
+        jsonb snapshot_manifest "Extracted snapshot metadata for restore"
+        datetime created_at
+    }
 
-	TRACK {
-		uuid id PK ""  
-		uuid version_id FK ""  
-		string name  "e.g. Kick, Lead Synth"  
-		string file_type  ".json"  
-		string storage_path  ""  
-	}
-
-	USER||--o{PROJECT:"owns"
-	USER||--o{COLLABORATOR:"is assigned to"
-	PROJECT||--o{BRANCH:"has"
-	PROJECT||--o{COLLABORATOR:"has"
-	BRANCH||--o{VERSION:"contains"
-	VERSION||--o{TRACK:"consists of"
-```
----
-
-| Domaine | Méthode | Route | Auth | Path params | Query params | Body (JSON) | Réponse principale | Codes HTTP (attendus) |
-|---|---|---|---|---|---|---|---|---|
-| Auth | `POST` | `/auth/register` | Non | - | - | `email`, `username`, `password` | Compte créé (id user + infos de base) | `201`, `400`, `409`, `422`, `500` |
-| Auth | `POST` | `/auth/login` | Non | - | - | `email`, `password` | `access_token`, `refresh_token`, `token_type` | `200`, `401`, `422`, `500` |
-| Projets | `GET` | `/projects` | Oui (JWT) | - | `page?`, `limit?`, `search?` (optionnel) | - | Liste paginée des projets utilisateur | `200`, `401`, `500` |
-| Projets | `POST` | `/projects` | Oui (JWT) | - | - | `name`, `description?`, `category?`, `is_public?` | Projet créé | `201`, `400`, `401`, `422`, `500` |
-| Projets | `GET` | `/projects/{id}` | Oui (JWT) | `id` | - | - | Détail projet (`id`, `name`, `owner`, `is_public`, `created_at`) | `200`, `401`, `403`, `404`, `500` |
-| Branches | `GET` | `/projects/{id}/branches` | Oui (JWT) | `id` | - | - | Liste des branches (`main`, `feature-*`, etc.) | `200`, `401`, `403`, `404`, `500` |
-| Versions | `GET` | `/branches/{id}/versions` | Oui (JWT) | `id` | `page?`, `limit?` (optionnel) | - | Historique des versions/commits de la branche | `200`, `401`, `403`, `404`, `500` |
-| Versions | `POST` | `/branches/{id}/versions` | Oui (JWT) | `id` | - | `file_id`, `commit_message`, `parent_version_id?`, `metadata?` | Version/commit créé et lié à la branche | `201`, `400`, `401`, `403`, `404`, `409`, `422`, `500` |
-| Fichiers | `POST` | `/files/upload-url` | Oui (JWT) | - | - | `project_id`, `filename`, `content_type` | URL signée upload + `file_id` | `200`, `400`, `401`, `403`, `404`, `422`, `500` |
-| Fichiers | `GET` | `/files/download-url` | Oui (JWT) | - | `file_path` | - | URL signée download/restauration | `200`, `400`, `401`, `403`, `404`, `500` |
----
-
-## Diff Detection Strategies
-
-Different content types require specialized diffing approaches:
-
-| Content Type | Strategy | Implementation |
-|--------------|----------|----------------|
-| **DAW Project Files** | Structural diff | Parse XML/JSON/Binary (depends on the DAW format), compare tracks, clips, routing, automation |
-| **MIDI Data** | Note-by-note comparison | Parse MIDI events, compare timing and velocity |
-| **Plugin States** | Parameter-level diff | Extract parameter values, compute changes |
-
-
----
-
-## Sync Protocol
-
-### Plugin ↔ Cloud Communication
-
-```
-┌─────────────┐                           ┌──────────────┐
-│ JUCE Plugin │                           │   Backend    │
-└─────────────┘                           └──────────────┘
-       │                                          │
-       │  1. Check for updates                    │
-       │─────────────────────────────────────────>│
-       │                                          │
-       │  2. Return latest commit hash + metadata │
-       │<─────────────────────────────────────────│
-       │                                          │
-       │  3. Request snapshot (if different)      │
-       │─────────────────────────────────────────>│
-       │                                          │
-       │  4. Stream snapshot from R2              │
-       │<─────────────────────────────────────────│
-       │                                          │
-       │  5. Apply changes locally                │
-       │  [User works offline]                    │
-       │                                          │
-       │  6. Commit changes                       │
-       │─────────────────────────────────────────>│
-       │                                          │
-       │  7. Upload snapshot to R2                │
-       │─────────────────────────────────────────>│
-       │                                          │
-       │  8. Confirm commit created               │
-       │<─────────────────────────────────────────│
+    TRACK {
+        uuid id PK
+        uuid version_id FK
+        string name "e.g. Kick, Lead Synth"
+        string file_type ".json"
+        string storage_path
+    }
 ```
 
 ---
 
-## Storage Strategy
+## 2. API Definition
 
-### Cloudflare R2 Structure
+The backend provides a RESTful API built with **FastAPI**. All communication is via JSON.
 
+### A. Authentication
+Secure access using OAuth2 / JWT with **HttpOnly cookies** for session management.
+
+| Endpoint | Method | Description |
+| :--- | :--- | :--- |
+| `/auth/register` | `POST` | Create a new account. Sets `access_token` cookie. |
+| `/auth/login` | `POST` | Get JWT tokens and set `access_token` HttpOnly cookie. |
+| `/auth/login/google` | `GET` | Initiate Google OAuth2 login flow. |
+| `/auth/logout` | `POST` | Clear the session cookie. |
+| `/auth/me` | `GET` | Get the authenticated user profile. |
+| `/auth/me` | `PUT` | Update user profile (username, bio, avatar, etc.). |
+
+**Example Request (`POST /auth/login`):**
+```json
+{
+  "email": "user@example.com",
+  "password": "secure_password"
+}
 ```
-stemhub-storage/
-├── projects/
-│   ├── {project_id}/
-│   │   ├── commits/
-│   │   │   ├── {commit_id}.zip
-│   │   │   └── {commit_id}.metadata.json
-│   │   ├── exports/
-│   │   │   ├── stems-{commit_id}.zip
-│   │   │   └── master-{commit_id}.wav
-│   │   └── cache/
-│   │       └── waveforms/
-│   │           └── {track_id}.png
+
+**Example Response (`GET /auth/me`):**
+```json
+{
+  "id": "550e8400-e29b-41d4-a716-446655440000",
+  "email": "user@example.com",
+  "username": "ProducerX",
+  "avatar_url": null,
+  "created_at": "2026-03-03T10:00:00Z",
+  "is_active": true
+}
 ```
-
-### Storage Optimization
-
-- **Deduplication**: Identical audio files stored once, referenced multiple times
-- **Compression**: DAW projects compressed with gzip
-- **Incremental snapshots**: Store deltas between commits when possible
-- **Intelligent caching**: LRU cache on plugin side, CDN cache on web side
 
 ---
 
-## Deployment Architecture
+### B. Project Management
+Endpoints for CRUD operations on projects.
 
-See [Deployment & Resilience](Deployment-&-Resilience) for detailed information on:
-- CI/CD pipelines
-- Database migration strategies
-- Backup and recovery procedures
-- SPOF mitigation
-- Degraded mode operation
+| Endpoint | Method | Params | Description |
+| :--- | :--- | :--- | :--- |
+| `/projects` | `GET` | | List projects for the user. |
+| `/projects` | `POST` | | Create a new project. |
+| `/projects/{id}/summary` | `GET` | `id` | Get optimized project summary (branches, recent versions). |
+| `/projects/{id}/preview` | `POST` | `id` | **Upload project audio preview.** |
+| `/projects/{id}/preview` | `GET` | `id` | **Download project audio preview.** |
+| `/projects/{id}/preview` | `DELETE`| `id` | Remove project preview. |
+
+**Example Response (`GET /projects/{id}`):**
+```json
+{
+  "id": "550e8400-e29b-41d4-a716-446655440000",
+  "name": "Summer Anthem",
+  "owner": "ProducerX",
+  "is_public": true,
+  "created_at": "2026-02-23T10:00:00Z"
+}
+```
 
 ---
 
-[← Back: Features & Capabilities](Features-Capabilities) | [Next: Competitive Analysis →](Competitive-Analysis)
+### C. Versioning, Branches & Files
+The core engine of StemHub for DAW project synchronization (Git-like workflow).
+
+| Endpoint | Method | Params | Description |
+| :--- | :--- | :--- | :--- |
+| `/projects/{id}/branches/` | `GET` | `id` | List branches (e.g., `main`, `feature`). |
+| `/branches/{id}/versions/` | `GET` | `id` | Get history of versions for a branch. |
+| `/branches/{id}/versions/` | `POST` | `id` | Create a new version record. |
+| `/versions/{id}/artifact` | `POST` | `id` | **Upload version snapshot/artifact.** |
+| `/versions/{id}/artifact` | `GET` | `id` | **Download version snapshot/artifact.** |
+
+**Flow for New Version (Push):**
+1. Client calls `POST /branches/{id}/versions` with metadata to create a version record.
+2. Server returns the new `version_id`.
+3. Client uploads the file artifact via `POST /versions/{version_id}/artifact`.
+
+**Example Request (`POST /branches/{id}/versions`):**
+```json
+{
+  "commit_message": "Added lead synth",
+  "source_daw": "Ableton Live"
+}
+```
+
+**Example Response:**
+```json
+{
+  "id": "abc-123",
+  "branch_id": "def-456",
+  "commit_message": "Added lead synth"
+}
+```
+
+---
+
+## 3. OpenAPI Standard (Swagger)
+
+A standard OpenAPI specification is available at `/docs` when the backend is running. It ensures that the "Contract" between our Python Backend and React Frontend is always synchronized.

@@ -1,3 +1,5 @@
+# Design System
+
 This page documents StemHub's visual identity: logo, color palette, and UI mockups. The design follows a dark, developer-oriented aesthetic inspired by GitHub, adapted for music producers.
 
 ---
@@ -22,7 +24,7 @@ Two variants are available depending on the background context:
 
 The interface is built around three core colors:
 
-<img width="500" alt="StemHub Color Palette" src="https://github.com/user-attachments/assets/03586183-4884-4438-8890-6bb26dd6b587" />
+<img width="500" alt="Color Palette" src="https://github.com/user-attachments/assets/03586183-4884-4438-8890-6bb26dd6b587" />
 
 | Name | Hex | Usage |
 |------|-----|-------|
@@ -75,6 +77,19 @@ A key differentiator from standard Git tools. When comparing two versions of an 
 The musical equivalent of a GitHub Pull Request. Collaborators can leave timestamped comments with embedded audio snippets, reviewers are assigned by role (Vocal Producer, Mixing Engineer, Mastering Engineer), and the merge is blocked until approval thresholds are met.
 
 <img width="900" alt="Pull Request" src="https://github.com/user-attachments/assets/745ac26d-d220-4eaa-8ce9-1654dec3e5ba" />
+
+---
+
+## Technical Implementation: SSR Hydration Resilience
+
+Since StemHub uses Next.js, we enforce a **strict client-side mounting pattern** for components that depend on dynamic browser data (like theme, local storage, or audio contexts).
+
+```tsx
+const [mounted, setMounted] = useState(false);
+useEffect(() => setMounted(true), []);
+if (!mounted) return <LoadingState />; // or null
+```
+This ensures zero hydration mismatches and a smooth visual transition after the initial server render.
 
 ---
 
