@@ -14,6 +14,7 @@ This wiki is synchronized from the main repository documentation.
 - [[Problem-Market-Analysis]]
 - [[Features-Capabilities]]
 - [[Technical-Architecture]]
+- [[Backend-API-Routes]]
 - [[Deployment-and-resilience]]
 - [[Compliance,-Legal-&-Security-Audit]]
 - [[Risk-Management]]
