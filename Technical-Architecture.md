@@ -1,177 +1,224 @@
-# Part 2: Data & API Modeling
+# Technical Architecture
 
-This document defines the data structures and the communication contract (API) for StemHub.
+This page documents the current StemHub technical architecture across web app, DAW plugin, backend API, database, cloud storage, and local caching.
 
----
+## 1. Stack Summary
 
-## 1. Database Schema (Entity-Relationship Diagram)
+| Layer | Current implementation |
+|---|---|
+| Web frontend | Next.js (App Router) + React + TypeScript |
+| DAW plugin | C++ JUCE plugin (editor + processor + background jobs) |
+| API backend | FastAPI (Python, async SQLAlchemy) |
+| Database | PostgreSQL |
+| Artifact storage | `StorageService` abstraction: `localfs` or Google Cloud Storage |
+| Authentication | JWT + HttpOnly cookie (`access_token`) + Google OAuth callback |
+| Deployment | Docker Compose locally, CI/CD with GitHub Actions |
 
-StemHub uses a relational model (PostgreSQL) to ensure data integrity and track version history precisely.
+## 2. Full Project Architecture (Mermaid)
 
 ```mermaid
-erDiagram
-    USER ||--o{ PROJECT : owns
-    USER ||--o{ COLLABORATOR : "is assigned to"
-    PROJECT ||--o{ BRANCH : has
-    PROJECT ||--o{ COLLABORATOR : has
-    BRANCH ||--o{ VERSION : contains
-    VERSION ||--o{ TRACK : "consists of"
-    
-    USER {
-        uuid id PK
-        string email UK
-        string username UK
-        string password_hash
-        string avatar_url
-        datetime created_at
-    }
+flowchart TB
+  %% =========================
+  %% Client layer
+  %% =========================
+  subgraph CLIENT[Client Layer]
+    subgraph WEB[Web Platform]
+      BROWSER[Browser]
+      NEXT[Next.js frontend\napp/* + components/*]
+      AF[authFetch wrapper\ncredentials include]
+      BROWSER --> NEXT --> AF
+    end
 
-    PROJECT {
-        uuid id PK
-        uuid owner_id FK
-        string name
-        string description
-        string category "e.g. Techno, Jazz"
-        boolean is_public
-        datetime created_at
-    }
+    subgraph DAW[DAW Plugin Runtime]
+      HOST[FL Studio or Ableton host]
+      EDITOR[PluginEditor UI]
+      PROC[PluginProcessor orchestration]
+      JOBS[BackgroundJobCoordinator\nThreadPool jobs]
+      API[ApiClient + VersionControlService]
+      BUNDLER[SnapshotBundler]
 
-    COLLABORATOR {
-        uuid project_id FK
-        uuid user_id FK
-        string role "Admin, Editor, Viewer"
-    }
+      HOST --> EDITOR --> PROC
+      PROC --> JOBS --> API
+      PROC --> BUNDLER
+    end
+  end
 
-    BRANCH {
-        uuid id PK
-        uuid project_id FK
-        string name "e.g. main, feature-fast-tempo"
-        datetime created_at
-    }
+  %% =========================
+  %% Local machine state
+  %% =========================
+  subgraph LOCAL[Local Plugin Filesystem State]
+    SESSION[(Session cache file)\nuserApplicationData/Stemhub/session.json]
+    RESTORE[(Restore cache)\nuserApplicationData/Stemhub/restore-cache/*]
+    TEMP[(Temp snapshot bundle)\ntemp/stemhub-snapshots/*.zip]
+    PROJECT[(Local DAW project folder)\n.flp/.als + audio assets]
+  end
 
-    VERSION {
-        uuid id PK
-        uuid branch_id FK
-        uuid parent_version_id FK "For Git-like history"
-        string commit_message
-        string artifact_path ".als, .flp pointer"
-        bigint artifact_size_bytes "Snapshot size in bytes"
-        string artifact_checksum "SHA-256 checksum"
-        string source_daw "e.g. FL Studio, Ableton Live"
-        string source_project_filename "Original uploaded project filename"
-        jsonb snapshot_manifest "Extracted snapshot metadata for restore"
-        datetime created_at
-    }
+  PROC <--> SESSION
+  BUNDLER --> PROJECT
+  BUNDLER --> TEMP
+  API --> RESTORE
 
-    TRACK {
-        uuid id PK
-        uuid version_id FK
-        string name "e.g. Kick, Lead Synth"
-        string file_type ".json"
-        string storage_path
-    }
+  %% =========================
+  %% Backend layer
+  %% =========================
+  subgraph BACKEND[Backend API Layer - FastAPI]
+    APP[FastAPI app\nCORS + migration check]
+    AUTH[Auth router\n/auth/* + OAuth callback]
+    PRJ[Projects router\n/projects/*]
+    BR[Branches router\n/projects/:projectId/branches/*]
+    VER[Versions router\n/branches/:branchId/versions/*]
+    FILES[Files router\n/versions/:versionId/artifact]
+    COLLAB[Collaborators router]
+    STATS[Stats router]
+    STORAGE[StorageService abstraction\nlocalfs or gcs]
+
+    APP --> AUTH
+    APP --> PRJ
+    APP --> BR
+    APP --> VER
+    APP --> FILES
+    APP --> COLLAB
+    APP --> STATS
+    FILES --> STORAGE
+    PRJ --> STORAGE
+  end
+
+  %% =========================
+  %% Data layer
+  %% =========================
+  subgraph DATA[Data Layer]
+    DB[(PostgreSQL)]
+    subgraph OBJ[Artifact Storage]
+      LOCALFS[(localfs root)\nbackend/data/artifacts\nor STEMHUB_ARTIFACTS_ROOT]
+      GCS[(Google Cloud Storage bucket)\ngcs://bucket/...]
+    end
+  end
+
+  AUTH <--> DB
+  PRJ <--> DB
+  BR <--> DB
+  VER <--> DB
+  COLLAB <--> DB
+  STATS <--> DB
+
+  STORAGE --> LOCALFS
+  STORAGE --> GCS
+
+  %% =========================
+  %% API communication
+  %% =========================
+  AF <--> APP
+  API <--> APP
 ```
 
----
+## 3. Runtime Responsibilities
 
-## 2. API Definition
+### Frontend (Next.js)
+- Renders dashboard, project, branch, and settings views.
+- Calls backend via `authFetch` with `credentials: include` for cookie session auth.
+- Main routes in `frontend/app/*` and shared API helper in `frontend/lib/api.ts`.
 
-The backend provides a RESTful API built with **FastAPI**. All communication is via JSON.
+### DAW Plugin (JUCE)
+- `PluginEditor` handles user interactions.
+- `PluginProcessor` owns session/project state and dispatches async operations.
+- `BackgroundJobCoordinator` executes network jobs off the audio/UI thread.
+- `ApiClient` and `VersionControlService` call REST endpoints for auth/project/version actions.
+- `SnapshotBundler` packages DAW project + selected assets into a zip manifest before push.
 
-### A. Authentication
-Secure access using OAuth2 / JWT with **HttpOnly cookies** for session management.
+### Backend (FastAPI)
+- Routing split by domain: auth, projects, branches, versions, files, collaborators, stats.
+- Startup enforces migration state (`check_migrations_async`) to avoid schema drift.
+- `StorageService` abstracts artifact persistence behind `localfs` or `gcs` provider.
 
-| Endpoint | Method | Description |
-| :--- | :--- | :--- |
-| `/auth/register` | `POST` | Create a new account. Sets `access_token` cookie. |
-| `/auth/login` | `POST` | Get JWT tokens and set `access_token` HttpOnly cookie. |
-| `/auth/login/google` | `GET` | Initiate Google OAuth2 login flow. |
-| `/auth/logout` | `POST` | Clear the session cookie. |
-| `/auth/me` | `GET` | Get the authenticated user profile. |
-| `/auth/me` | `PUT` | Update user profile (username, bio, avatar, etc.). |
+### Database and Storage
+- PostgreSQL stores users, projects, collaborators, branches, versions, and metadata.
+- Version artifacts are stored in object storage path format:
+  - `projects/{project_id}/branches/{branch_id}/versions/{version_id}/snapshot/{filename}`
+- Project audio preview files are stored under `projects/{project_id}/preview/*`.
 
-**Example Request (`POST /auth/login`):**
-```json
-{
-  "email": "user@example.com",
-  "password": "secure_password"
-}
+## 4. Local Cache and Filesystem Layout
+
+Plugin cache and temp data used by runtime flows:
+
+```text
+userApplicationData/Stemhub/session.json
+  - access_token
+  - last_project_id
+
+userApplicationData/Stemhub/restore-cache/{projectId}/{branchId}/
+  - version-<shortVersion>.zip
+  - extracted snapshot folder (manifest.json + restored project files)
+
+temp/stemhub-snapshots/
+  - manifest_<uuid>.json
+  - snapshot_<uuid>.zip
 ```
 
-**Example Response (`GET /auth/me`):**
-```json
-{
-  "id": "550e8400-e29b-41d4-a716-446655440000",
-  "email": "user@example.com",
-  "username": "ProducerX",
-  "avatar_url": null,
-  "created_at": "2026-03-03T10:00:00Z",
-  "is_active": true
-}
+Backend local artifact storage (when provider is `localfs`):
+
+```text
+backend/data/artifacts/
+# or STEMHUB_ARTIFACTS_ROOT override
 ```
 
----
+## 5. Push/Pull Data Path (Mermaid Sequence)
 
-### B. Project Management
-Endpoints for CRUD operations on projects.
+```mermaid
+sequenceDiagram
+  autonumber
+  participant U as Producer
+  participant E as PluginEditor
+  participant P as PluginProcessor
+  participant SB as SnapshotBundler
+  participant API as FastAPI
+  participant DB as PostgreSQL
+  participant ST as StorageService (localfs/gcs)
+  participant OS as Object storage
 
-| Endpoint | Method | Params | Description |
-| :--- | :--- | :--- | :--- |
-| `/projects` | `GET` | | List projects for the user. |
-| `/projects` | `POST` | | Create a new project. |
-| `/projects/{id}/summary` | `GET` | `id` | Get optimized project summary (branches, recent versions). |
-| `/projects/{id}/preview` | `POST` | `id` | **Upload project audio preview.** |
-| `/projects/{id}/preview` | `GET` | `id` | **Download project audio preview.** |
-| `/projects/{id}/preview` | `DELETE`| `id` | Remove project preview. |
+  U->>E: Click Push version
+  E->>P: requestPushVersion(commitMessage, sourceDaw)
+  P->>SB: bundleProject(projectRoot, sourceProjectFile)
+  SB-->>P: snapshot_<uuid>.zip + manifest
 
-**Example Response (`GET /projects/{id}`):**
-```json
-{
-  "id": "550e8400-e29b-41d4-a716-446655440000",
-  "name": "Summer Anthem",
-  "owner": "ProducerX",
-  "is_public": true,
-  "created_at": "2026-02-23T10:00:00Z"
-}
+  P->>API: POST /branches/{branchId}/versions
+  API->>DB: Insert version metadata
+  DB-->>API: version_id
+  API-->>P: version_id
+
+  P->>API: POST /versions/{version_id}/artifact (binary)
+  API->>ST: store_version_artifact(...)
+  ST->>OS: Write artifact path
+  OS-->>ST: stored path + size + checksum
+  ST-->>API: stored artifact metadata
+  API->>DB: Update version artifact fields
+  API-->>P: upload success
+
+  P->>API: GET /branches/{branchId}/versions
+  API->>DB: Read branch history
+  API-->>P: version summaries
+
+  Note over P,E: UI refreshes and project/version context is updated
+
+  U->>E: Pull latest (refresh or restore)
+  E->>P: requestRestoreVersion(versionId)
+  P->>API: GET /versions/{version_id}/artifact
+  API->>ST: resolve_artifact_path(...)
+  ST->>OS: Read artifact
+  API-->>P: zipped snapshot stream
+  P->>P: Extract into restore-cache and select restored project file
 ```
 
----
+## 6. Key Operational Notes
 
-### C. Versioning, Branches & Files
-The core engine of StemHub for DAW project synchronization (Git-like workflow).
+- API auth accepts token in this order: query param, HttpOnly cookie, then `Authorization` header.
+- CORS allows frontend origin from `FRONTEND_URL` (default `http://localhost:3000`).
+- Storage provider selected by `STEMHUB_STORAGE_PROVIDER` (`localfs` default, `gcs` optional).
+- Plugin startup can reuse `session.json` token and last project id for faster resume.
+- Push flow includes snapshot manifest metadata to improve restore fidelity.
 
-| Endpoint | Method | Params | Description |
-| :--- | :--- | :--- | :--- |
-| `/projects/{id}/branches/` | `GET` | `id` | List branches (e.g., `main`, `feature`). |
-| `/branches/{id}/versions/` | `GET` | `id` | Get history of versions for a branch. |
-| `/branches/{id}/versions/` | `POST` | `id` | Create a new version record. |
-| `/versions/{id}/artifact` | `POST` | `id` | **Upload version snapshot/artifact.** |
-| `/versions/{id}/artifact` | `GET` | `id` | **Download version snapshot/artifact.** |
+## 7. Evolution Targets
 
-**Flow for New Version (Push):**
-1. Client calls `POST /branches/{id}/versions` with metadata to create a version record.
-2. Server returns the new `version_id`.
-3. Client uploads the file artifact via `POST /versions/{version_id}/artifact`.
-
-**Example Request (`POST /branches/{id}/versions`):**
-```json
-{
-  "commit_message": "Added lead synth",
-  "source_daw": "Ableton Live"
-}
-```
-
-**Example Response:**
-```json
-{
-  "id": "abc-123",
-  "branch_id": "def-456",
-  "commit_message": "Added lead synth"
-}
-```
-
----
-
-## 3. OpenAPI Standard (Swagger)
-
-A standard OpenAPI specification is available at `/docs` when the backend is running. It ensures that the "Contract" between our Python Backend and React Frontend is always synchronized.
+- Add Redis for cache/queue if high concurrency or long-running tasks grow.
+- Add background workers for heavy artifact processing and preview generation.
+- Split monolithic plugin processor orchestration further into dedicated domain services.
+- Introduce observability stack (structured logs, tracing, metrics dashboards) across plugin and backend.
