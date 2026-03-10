@@ -1,11 +1,4 @@
 # Backend API Routes
-
-Inventory of backend HTTP routes currently declared in `backend/src/stemhub`.
-
-- Source branch: `main`
-- Source commit: `fb13eb6`
-- Generated on: `2026-03-10`
-
 ## Base URLs
 
 - Local API base: `http://localhost:8000`
