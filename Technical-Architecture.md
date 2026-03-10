@@ -18,24 +18,21 @@ This page documents the current StemHub technical architecture across web app, D
 
 ```mermaid
 flowchart TB
-  %% =========================
-  %% Client layer
-  %% =========================
-  subgraph CLIENT[Client Layer]
-    subgraph WEB[Web Platform]
-      BROWSER[Browser]
-      NEXT[Next.js frontend\napp/* + components/*]
-      AF[authFetch wrapper\ncredentials include]
+  subgraph CLIENT["Client Layer"]
+    subgraph WEB["Web Platform"]
+      BROWSER["Browser"]
+      NEXT["Next.js frontend<br/>app/* + components/*"]
+      AF["authFetch wrapper<br/>credentials include"]
       BROWSER --> NEXT --> AF
     end
 
-    subgraph DAW[DAW Plugin Runtime]
-      HOST[FL Studio or Ableton host]
-      EDITOR[PluginEditor UI]
-      PROC[PluginProcessor orchestration]
-      JOBS[BackgroundJobCoordinator\nThreadPool jobs]
-      API[ApiClient + VersionControlService]
-      BUNDLER[SnapshotBundler]
+    subgraph DAW["DAW Plugin Runtime"]
+      HOST["FL Studio or Ableton host"]
+      EDITOR["PluginEditor UI"]
+      PROC["PluginProcessor orchestration"]
+      JOBS["BackgroundJobCoordinator<br/>ThreadPool jobs"]
+      API["ApiClient + VersionControlService"]
+      BUNDLER["SnapshotBundler"]
 
       HOST --> EDITOR --> PROC
       PROC --> JOBS --> API
@@ -43,14 +40,11 @@ flowchart TB
     end
   end
 
-  %% =========================
-  %% Local machine state
-  %% =========================
-  subgraph LOCAL[Local Plugin Filesystem State]
-    SESSION[(Session cache file)\nuserApplicationData/Stemhub/session.json]
-    RESTORE[(Restore cache)\nuserApplicationData/Stemhub/restore-cache/*]
-    TEMP[(Temp snapshot bundle)\ntemp/stemhub-snapshots/*.zip]
-    PROJECT[(Local DAW project folder)\n.flp/.als + audio assets]
+  subgraph LOCAL["Local Plugin Filesystem State"]
+    SESSION["Session cache file<br/>userApplicationData/Stemhub/session.json"]
+    RESTORE["Restore cache<br/>userApplicationData/Stemhub/restore-cache/*"]
+    TEMP["Temp snapshot bundle<br/>temp/stemhub-snapshots/*.zip"]
+    PROJECT["Local DAW project folder<br/>.flp/.als + audio assets"]
   end
 
   PROC <--> SESSION
@@ -58,19 +52,16 @@ flowchart TB
   BUNDLER --> TEMP
   API --> RESTORE
 
-  %% =========================
-  %% Backend layer
-  %% =========================
-  subgraph BACKEND[Backend API Layer - FastAPI]
-    APP[FastAPI app\nCORS + migration check]
-    AUTH[Auth router\n/auth/* + OAuth callback]
-    PRJ[Projects router\n/projects/*]
-    BR[Branches router\n/projects/:projectId/branches/*]
-    VER[Versions router\n/branches/:branchId/versions/*]
-    FILES[Files router\n/versions/:versionId/artifact]
-    COLLAB[Collaborators router]
-    STATS[Stats router]
-    STORAGE[StorageService abstraction\nlocalfs or gcs]
+  subgraph BACKEND["Backend API Layer - FastAPI"]
+    APP["FastAPI app<br/>CORS + migration check"]
+    AUTH["Auth router<br/>/auth/* + OAuth callback"]
+    PRJ["Projects router<br/>/projects/*"]
+    BR["Branches router<br/>/projects/:projectId/branches/*"]
+    VER["Versions router<br/>/branches/:branchId/versions/*"]
+    FILES["Files router<br/>/versions/:versionId/artifact"]
+    COLLAB["Collaborators router"]
+    STATS["Stats router"]
+    STORAGE["StorageService abstraction<br/>localfs or gcs"]
 
     APP --> AUTH
     APP --> PRJ
@@ -83,14 +74,11 @@ flowchart TB
     PRJ --> STORAGE
   end
 
-  %% =========================
-  %% Data layer
-  %% =========================
-  subgraph DATA[Data Layer]
-    DB[(PostgreSQL)]
-    subgraph OBJ[Artifact Storage]
-      LOCALFS[(localfs root)\nbackend/data/artifacts\nor STEMHUB_ARTIFACTS_ROOT]
-      GCS[(Google Cloud Storage bucket)\ngcs://bucket/...]
+  subgraph DATA["Data Layer"]
+    DB["PostgreSQL"]
+    subgraph OBJ["Artifact Storage"]
+      LOCALFS["localfs root<br/>backend/data/artifacts<br/>or STEMHUB_ARTIFACTS_ROOT"]
+      GCS["Google Cloud Storage bucket<br/>gcs://bucket/..."]
     end
   end
 
@@ -104,9 +92,6 @@ flowchart TB
   STORAGE --> LOCALFS
   STORAGE --> GCS
 
-  %% =========================
-  %% API communication
-  %% =========================
   AF <--> APP
   API <--> APP
 ```
