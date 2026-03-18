@@ -1,11 +1,3 @@
-# StemHub Wiki
-
-This wiki is synchronized from the main repository documentation.
-
-- Source branch: \'main\'
-- Source commit: `fb13eb6`
-- Last sync date: 2026-03-10
-
 ## Pages
 
 - [[Product-Backlog]]
